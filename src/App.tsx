@@ -281,11 +281,71 @@ export default function App() {
   let lastForegroundSyncAt = 0;
   let syncChannel: BroadcastChannel | null = null;
 
+  const supportsFieldSizing =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('field-sizing', 'content');
+
   function syncComposerHeight() {
-    if (!composerEl) return;
+    if (!composerEl || supportsFieldSizing) return;
     composerEl.style.height = 'auto';
     composerEl.style.height = `${Math.min(composerEl.scrollHeight, 140)}px`;
   }
+
+  function attachModalDialog(
+    el: HTMLDialogElement,
+    opts: { lightDismiss?: boolean; onDismiss?: () => void; preventCancel?: boolean },
+  ) {
+    queueMicrotask(() => {
+      if (!el.isConnected || el.open) return;
+      try {
+        el.showModal();
+      } catch {
+        // ignore if already open
+      }
+    });
+
+    if (opts.preventCancel) {
+      el.addEventListener('cancel', (e) => {
+        e.preventDefault();
+      });
+    }
+
+    el.addEventListener('close', () => {
+      el.returnValue = '';
+      opts.onDismiss?.();
+    });
+
+    // Safari fallback for <dialog closedby="any">
+    if (opts.lightDismiss && !('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e: PointerEvent) => {
+        const r = el.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      el.addEventListener('pointerdown', (e) => {
+        pressedOutside = outside(e);
+      });
+      el.addEventListener('pointerup', (e) => {
+        if (pressedOutside && outside(e)) {
+          el.close();
+        }
+        pressedOutside = false;
+      });
+    }
+  }
+
+  function attachManualPopover(el: HTMLElement) {
+    queueMicrotask(() => {
+      if (!el.isConnected || typeof el.showPopover !== 'function') return;
+      try {
+        if (!el.matches(':popover-open')) el.showPopover();
+      } catch {
+        // ignore
+      }
+    });
+  }
+
   let toastTimer: number | undefined;
   let copiedTimer: number | undefined;
   let activeTouch: {
@@ -303,8 +363,21 @@ export default function App() {
     Boolean(keyB64() && roomId() && deviceId() && deviceToken()),
   );
 
+  const hasOpenModal = createMemo(() =>
+    Boolean(showNameConflict() || pendingDelete() || pendingShare()),
+  );
+
   function notify(msg: string, durationMs = 2800) {
+    if (hasOpenModal()) return;
     setToast(msg);
+    const docWithNotify = document as Document & { ariaNotify?: (text: string) => void };
+    if (typeof docWithNotify.ariaNotify === 'function') {
+      try {
+        docWithNotify.ariaNotify(msg);
+      } catch {
+        // ignore
+      }
+    }
     if (toastTimer) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => setToast(''), durationMs);
   }
@@ -2753,6 +2826,17 @@ export default function App() {
     postTabSync({ type: 'msg_deleted', id: target.id });
   }
 
+  function scheduleUndoCommit(targetId: string, delayMs = 5000) {
+    if (undoTimer) window.clearTimeout(undoTimer);
+    undoTimer = window.setTimeout(() => {
+      const pending = undoDelete();
+      if (pending && pending.msg.id === targetId) {
+        setUndoDelete(null);
+        commitDeleteMessage(pending.msg);
+      }
+    }, delayMs);
+  }
+
   function deleteMessageWithUndo(target: StoredMessage) {
     // Commit any previous pending undo deletion first
     const prevUndo = undoDelete();
@@ -2767,13 +2851,15 @@ export default function App() {
 
     setMessages((prev) => prev.filter((m) => m.id !== target.id));
     setUndoDelete({ msg: target, index });
-    undoTimer = window.setTimeout(() => {
-      const pending = undoDelete();
-      if (pending && pending.msg.id === target.id) {
-        setUndoDelete(null);
-        commitDeleteMessage(pending.msg);
+    const docWithNotify = document as Document & { ariaNotify?: (text: string) => void };
+    if (typeof docWithNotify.ariaNotify === 'function') {
+      try {
+        docWithNotify.ariaNotify('Message deleted. Actions available.');
+      } catch {
+        // ignore
       }
-    }, 5000);
+    }
+    scheduleUndoCommit(target.id, 5000);
   }
 
   function handleUndoDelete() {
@@ -3099,21 +3185,46 @@ export default function App() {
         </Show>
       </header>
 
-      <Show when={undoDelete()}>
-        <div class="toast undo-toast" role="status" aria-live="polite">
-          <span>Message deleted</span>
-          <button class="toast-undo-btn" onClick={handleUndoDelete}>
-            <LucideIcon icon={RotateCcw} size={13} />
-            <span>Undo</span>
-          </button>
-        </div>
-      </Show>
+      <div role="region" aria-label="Notifications">
+        <Show when={!hasOpenModal() && undoDelete()}>
+          {(pending) => (
+            <div
+              ref={attachManualPopover}
+              class="toast undo-toast"
+              role="status"
+              aria-live="polite"
+              {...({ popover: 'manual' } as Record<string, string>)}
+              onFocusIn={() => {
+                if (undoTimer) window.clearTimeout(undoTimer);
+              }}
+              onFocusOut={(e) => {
+                const nextFocus = e.relatedTarget as Node | null;
+                if (!nextFocus || !e.currentTarget.contains(nextFocus)) {
+                  scheduleUndoCommit(pending().msg.id, 3000);
+                }
+              }}
+            >
+              <span>Message deleted</span>
+              <button class="toast-undo-btn" type="button" onClick={handleUndoDelete}>
+                <LucideIcon icon={RotateCcw} size={13} />
+                <span>Undo</span>
+              </button>
+            </div>
+          )}
+        </Show>
 
-      <Show when={!undoDelete() && toast()}>
-        <div class="toast" role="status" aria-live="polite">
-          {toast()}
-        </div>
-      </Show>
+        <Show when={!hasOpenModal() && !undoDelete() && toast()}>
+          <div
+            ref={attachManualPopover}
+            class="toast"
+            role="status"
+            aria-live="polite"
+            {...({ popover: 'manual' } as Record<string, string>)}
+          >
+            {toast()}
+          </div>
+        </Show>
+      </div>
 
       <Show when={isNewerVersion(serverVersion(), appVersion)}>
         <div class="update-banner" role="status">
@@ -3206,19 +3317,28 @@ export default function App() {
       </Show>
 
       <Show when={showNameConflict()}>
-        <div class="modal-backdrop">
+        <dialog
+          ref={(el) => attachModalDialog(el, { preventCancel: true })}
+          class="modal-dialog confirm-modal"
+          aria-labelledby="name-conflict-title"
+          {...({ closedby: 'none' } as Record<string, string>)}
+        >
           <form
-            class="confirm-modal"
+            class="modal-form"
             onSubmit={(e) => {
               e.preventDefault();
               saveUniqueConflictName();
             }}
           >
-            <h2>Choose a unique device name</h2>
+            <h1 id="name-conflict-title">Choose a unique device name</h1>
             <p class="muted">
               Another device in this room is already named <strong>{deviceName()}</strong>. Give this device a distinct name so you can tell them apart.
             </p>
+            <label for="name-conflict-input" class="visually-hidden">
+              Device name
+            </label>
             <input
+              id="name-conflict-input"
               class="setup-input"
               type="text"
               maxlength={24}
@@ -3237,32 +3357,40 @@ export default function App() {
               Save Device Name
             </button>
           </form>
-        </div>
+        </dialog>
       </Show>
 
       <Show when={pendingDelete()}>
         {(target) => (
-          <div class="modal-backdrop" onClick={() => setPendingDelete(null)}>
-            <div class="confirm-modal" onClick={(e) => e.stopPropagation()}>
-              <h2>Delete this message?</h2>
-              <div class="share-preview">
-                <div class="share-preview-body">
-                  {target().type === 'file'
-                    ? target().fileName || target().content
-                    : target().content.slice(0, 160)}
-                </div>
-              </div>
-              <p class="muted">This removes the message from all devices in this room.</p>
-              <div class="row gap">
-                <button class="btn danger" onClick={confirmDeleteMessage}>
-                  Delete
-                </button>
-                <button class="btn secondary" onClick={() => setPendingDelete(null)}>
-                  Cancel
-                </button>
+          <dialog
+            ref={(el) =>
+              attachModalDialog(el, {
+                lightDismiss: true,
+                onDismiss: () => setPendingDelete(null),
+              })
+            }
+            class="modal-dialog confirm-modal"
+            aria-labelledby="delete-confirm-title"
+            {...({ closedby: 'any' } as Record<string, string>)}
+          >
+            <h1 id="delete-confirm-title">Delete this message?</h1>
+            <div class="share-preview">
+              <div class="share-preview-body">
+                {target().type === 'file'
+                  ? target().fileName || target().content
+                  : target().content.slice(0, 160)}
               </div>
             </div>
-          </div>
+            <p class="muted">This removes the message from all devices in this room.</p>
+            <div class="row gap">
+              <button class="btn danger" type="button" onClick={confirmDeleteMessage}>
+                Delete
+              </button>
+              <button class="btn secondary" type="button" autofocus onClick={() => setPendingDelete(null)}>
+                Cancel
+              </button>
+            </div>
+          </dialog>
         )}
       </Show>
 
@@ -3278,85 +3406,95 @@ export default function App() {
             }
             return `Push to ${count} devices`;
           };
+          const closeShareModal = () => {
+            setPendingShare(null);
+            setShareSelectedIds([]);
+            window.close();
+          };
           return (
-            <div class="modal-backdrop">
-              <div class="share-modal">
-                <h2>Send with Push It</h2>
-                <p class="muted">Select all devices or pick specific devices to share with.</p>
-                <div class="share-preview">
-                  <Show when={share().title}>
-                    <div class="share-preview-title">{share().title}</div>
-                  </Show>
-                  <div class="share-preview-body">{share().content.slice(0, 220)}</div>
-                </div>
-                <div class="share-dest-list">
-                  <button
-                    type="button"
-                    class={`share-dest-btn all ${allSelected() ? 'selected' : ''}`}
-                    disabled={sending()}
-                    onClick={() => setShareSelectedIds([])}
-                  >
-                    <span class="share-dest-main">
-                      <strong>All Devices (Room)</strong>
-                      <span class="muted">{otherDevices().length} devices</span>
-                    </span>
-                    <span class={`share-check ${allSelected() ? 'checked' : ''}`}>
-                      <Show when={allSelected()}>
-                        <LucideIcon icon={Check} size={13} />
-                      </Show>
-                    </span>
-                  </button>
-                  <For each={otherDevices()}>
-                    {(dev) => {
-                      const isSelected = () => shareSelectedIds().includes(dev.deviceId);
-                      return (
-                        <button
-                          type="button"
-                          class={`share-dest-btn ${isSelected() ? 'selected' : ''}`}
-                          disabled={sending()}
-                          onClick={() => toggleShareTarget(dev.deviceId)}
-                        >
-                          <span class="share-dest-main">
-                            <span class="device-info">
-                              <span class={`dot ${dev.online ? 'connected' : 'disconnected'}`} />
-                              <OsIcon os={dev.os} size={15} />
-                              <strong>{dev.name}</strong>
-                            </span>
-                            <span class="muted">{dev.online ? 'Online' : 'Offline'}</span>
-                          </span>
-                          <span class={`share-check ${isSelected() ? 'checked' : ''}`}>
-                            <Show when={isSelected()}>
-                              <LucideIcon icon={Check} size={13} />
-                            </Show>
-                          </span>
-                        </button>
-                      );
-                    }}
-                  </For>
-                </div>
-                <div class="row gap">
-                  <button
-                    class="btn primary"
-                    style={{ flex: 1 }}
-                    disabled={sending()}
-                    onClick={() => handlePendingShareSend(false)}
-                  >
-                    <LucideIcon icon={Send} size={14} />
-                    <span>{sending() ? 'Sending…' : sendLabel()}</span>
-                  </button>
-                  <button
-                    class="btn secondary"
-                    onClick={() => {
-                      setPendingShare(null);
-                      setShareSelectedIds([]);
-                      window.close();
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+            <dialog
+              ref={(el) =>
+                attachModalDialog(el, {
+                  onDismiss: closeShareModal,
+                })
+              }
+              class="modal-dialog share-modal"
+              aria-labelledby="share-modal-title"
+              {...({ closedby: 'closerequest' } as Record<string, string>)}
+            >
+              <h1 id="share-modal-title">Send with Push It</h1>
+              <p class="muted">Select all devices or pick specific devices to share with.</p>
+              <div class="share-preview">
+                <Show when={share().title}>
+                  <div class="share-preview-title">{share().title}</div>
+                </Show>
+                <div class="share-preview-body">{share().content.slice(0, 220)}</div>
               </div>
-            </div>
+              <div class="share-dest-list">
+                <button
+                  type="button"
+                  class={`share-dest-btn all ${allSelected() ? 'selected' : ''}`}
+                  disabled={sending()}
+                  onClick={() => setShareSelectedIds([])}
+                >
+                  <span class="share-dest-main">
+                    <strong>All Devices (Room)</strong>
+                    <span class="muted">{otherDevices().length} devices</span>
+                  </span>
+                  <span class={`share-check ${allSelected() ? 'checked' : ''}`}>
+                    <Show when={allSelected()}>
+                      <LucideIcon icon={Check} size={13} />
+                    </Show>
+                  </span>
+                </button>
+                <For each={otherDevices()}>
+                  {(dev) => {
+                    const isSelected = () => shareSelectedIds().includes(dev.deviceId);
+                    return (
+                      <button
+                        type="button"
+                        class={`share-dest-btn ${isSelected() ? 'selected' : ''}`}
+                        disabled={sending()}
+                        onClick={() => toggleShareTarget(dev.deviceId)}
+                      >
+                        <span class="share-dest-main">
+                          <span class="device-info">
+                            <span class={`dot ${dev.online ? 'connected' : 'disconnected'}`} />
+                            <OsIcon os={dev.os} size={15} />
+                            <strong>{dev.name}</strong>
+                          </span>
+                          <span class="muted">{dev.online ? 'Online' : 'Offline'}</span>
+                        </span>
+                        <span class={`share-check ${isSelected() ? 'checked' : ''}`}>
+                          <Show when={isSelected()}>
+                            <LucideIcon icon={Check} size={13} />
+                          </Show>
+                        </span>
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+              <div class="row gap">
+                <button
+                  class="btn primary"
+                  type="button"
+                  style={{ flex: 1 }}
+                  disabled={sending()}
+                  onClick={() => handlePendingShareSend(false)}
+                >
+                  <LucideIcon icon={Send} size={14} />
+                  <span>{sending() ? 'Sending…' : sendLabel()}</span>
+                </button>
+                <button
+                  class="btn secondary"
+                  type="button"
+                  onClick={closeShareModal}
+                >
+                  Cancel
+                </button>
+              </div>
+            </dialog>
           );
         }}
       </Show>
@@ -3529,6 +3667,8 @@ export default function App() {
                   </div>
                   <input
                     type="checkbox"
+                    role="switch"
+                    {...({ switch: '' } as Record<string, string>)}
                     checked={createWithPin()}
                     onChange={(e) => {
                       setCreateWithPin(e.currentTarget.checked);
@@ -3900,7 +4040,13 @@ export default function App() {
                         Open incoming links automatically while this tab is open
                       </span>
                     </div>
-                    <input type="checkbox" checked={autoOpen()} onChange={handleToggleAutoOpen} />
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      {...({ switch: '' } as Record<string, string>)}
+                      checked={autoOpen()}
+                      onChange={handleToggleAutoOpen}
+                    />
                   </label>
 
                   <div class="divider" />

@@ -977,6 +977,16 @@ export class RoomDO extends DurableObject<Env> {
       return new Response('Expected Upgrade: websocket', { status: 426 });
     }
 
+    const origin = request.headers.get('Origin');
+    if (
+      origin &&
+      origin !== url.origin &&
+      !origin.startsWith('chrome-extension://') &&
+      !origin.startsWith('moz-extension://')
+    ) {
+      return new Response('Forbidden origin', { status: 403 });
+    }
+
     const ticket = url.searchParams.get('ticket') || '';
     if (!TOKEN_RE.test(ticket)) {
       return unauthorizedResponse('Missing WebSocket ticket');

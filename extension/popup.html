@@ -25,13 +25,16 @@
               <path d="m21 21-4.35-4.35" />
             </svg>
           </button>
-          <button id="devicePill" class="device-pill hidden" title="Settings"></button>
+          <button id="devicePill" class="device-pill hidden" title="Settings" aria-label="Device settings"></button>
           <button id="toggleSettings" class="btn secondary small hidden">Settings</button>
         </div>
       </header>
 
-      <div id="toast" class="toast hidden"></div>
+      <div role="region" aria-label="Notifications">
+        <div id="toast" class="toast hidden" role="status" aria-live="polite" popover="manual"></div>
+      </div>
 
+      <main class="main-content">
       <!-- Clean onboarding when not paired yet: Join OR Create a Room -->
       <section id="setupView" class="settings-view hidden">
         <div id="setupNoticeBanner" class="notice-banner hidden"></div>
@@ -44,12 +47,14 @@
         <div class="card">
           <strong>Join an Existing Room</strong>
           <div id="pairByCode" class="pair-sub">
-            <span class="label">Enter the 6-digit pairing code from your other device</span>
+            <label class="label" for="pairCodeInput">Enter the 6-digit pairing code from your other device</label>
             <input
               id="pairCodeInput"
               class="code-input"
               type="text"
               inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9\s]{6,7}"
               maxlength="7"
               placeholder="482 917"
             />
@@ -80,18 +85,21 @@
           <strong>Create a New Room</strong>
           <span class="label">Start a fresh private room and invite your phone or other computers with a 6-digit code.</span>
 
-          <label class="toggle">
+          <label class="toggle" for="createPinToggle">
             <span class="label">Protect with 6-digit Room PIN (optional)</span>
-            <input id="createPinToggle" type="checkbox" />
+            <input id="createPinToggle" type="checkbox" switch role="switch" />
           </label>
+          <label class="visually-hidden" for="createPinInput">6-digit Room PIN</label>
           <input
             id="createPinInput"
             class="code-input hidden"
             type="text"
             inputmode="numeric"
+            autocomplete="one-time-code"
             maxlength="7"
             placeholder="6-digit PIN"
           />
+          <label class="visually-hidden" for="accessKeyInput">Server access code</label>
           <input
             id="accessKeyInput"
             class="code-input hidden"
@@ -137,6 +145,7 @@
             <div id="inviteQrWrap" class="qr-wrap hidden">
               <img id="inviteQrImg" class="qr-img" alt="Pairing QR Code" />
             </div>
+            <label class="visually-hidden" for="inviteOutput">Single-use invite link</label>
             <input id="inviteOutput" type="text" readonly />
             <div class="item-actions">
               <button id="copyInviteBtn" class="btn primary small">Copy Link</button>
@@ -146,9 +155,9 @@
         </div>
 
         <div class="card">
-          <label class="toggle">
+          <label class="toggle" for="autoOpen">
             <span>Auto-open incoming links</span>
-            <input id="autoOpen" type="checkbox" checked />
+            <input id="autoOpen" type="checkbox" switch role="switch" checked />
           </label>
         </div>
 
@@ -175,6 +184,7 @@
           <button id="soloAddDeviceBtn" class="btn primary small" type="button">+ Add Device</button>
         </div>
         <div id="searchBar" class="search-bar hidden">
+          <label class="visually-hidden" for="searchInput">Search messages</label>
           <input id="searchInput" type="search" placeholder="Search messages, links, or device..." />
           <span id="searchCount" class="search-count hidden"></span>
         </div>
@@ -202,17 +212,19 @@
             </div>
             <div class="input-box">
               <input id="fileInput" type="file" class="hidden" />
-              <button id="attachBtn" class="icon-action" title="Attach photo or file">+</button>
+              <button id="attachBtn" class="icon-action" type="button" title="Attach photo or file" aria-label="Attach photo or file">+</button>
+              <label class="visually-hidden" for="draft">Message</label>
               <textarea
                 id="draft"
                 rows="1"
                 placeholder="Write a note, paste a link or screenshot..."
               ></textarea>
-              <button id="sendDraft" class="send-btn">Push It</button>
+              <button id="sendDraft" class="send-btn" type="button">Push It</button>
             </div>
           </div>
         </footer>
       </section>
+      </main>
     </div>
     <script type="module" src="popup.js"></script>
   </body>

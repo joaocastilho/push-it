@@ -156,8 +156,31 @@ function createOsSvg(os, size = 13) {
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
+  if (typeof toastEl.showPopover === 'function') {
+    try {
+      if (!toastEl.matches(':popover-open')) toastEl.showPopover();
+    } catch {
+      // ignore if already open or unsupported
+    }
+  }
+  if (typeof document.ariaNotify === 'function') {
+    try {
+      document.ariaNotify(msg);
+    } catch {
+      // ignore
+    }
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+  toastTimer = setTimeout(() => {
+    if (typeof toastEl.hidePopover === 'function') {
+      try {
+        if (toastEl.matches(':popover-open')) toastEl.hidePopover();
+      } catch {
+        // ignore
+      }
+    }
+    toastEl.classList.add('hidden');
+  }, 2400);
 }
 
 function setView(showSettings) {
@@ -1066,7 +1089,11 @@ fileInput.addEventListener('change', async () => {
   await pushFileObject(file);
 });
 
+const SUPPORTS_FIELD_SIZING =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+
 function autoResizeDraft() {
+  if (SUPPORTS_FIELD_SIZING) return;
   draftEl.style.height = 'auto';
   draftEl.style.height = `${Math.min(draftEl.scrollHeight, 96)}px`;
 }
@@ -1160,7 +1187,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('unload', () => {
+window.addEventListener('pagehide', () => {
   for (const url of blobObjectUrls.values()) {
     try {
       URL.revokeObjectURL(url);

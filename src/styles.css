@@ -24,6 +24,27 @@
   --radius-lg: 18px;
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.56);
+  --scrollbar-track: transparent;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: #ffffff;
+    --scrollbar-track: #000000;
+  }
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 *,
@@ -56,25 +77,31 @@ body {
 /* Custom subtle scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-*::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
-  border-radius: 999px;
-}
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 
-*::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.36);
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.72);
+  }
 }
 
 /* Main viewport-locked shell so only the inner content scrolls */
@@ -301,8 +328,10 @@ h2 {
 /* Floating Toast */
 .toast {
   position: fixed;
+  inset: auto;
   top: 72px;
   left: 50%;
+  margin: 0;
   transform: translateX(-50%);
   z-index: 50;
   background: rgba(15, 23, 42, 0.94);
@@ -535,11 +564,16 @@ h2 {
   z-index: 1;
   display: flex;
   width: 100%;
-  will-change: transform;
 }
 
 .swipe-content.snapping {
+  will-change: transform;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-stream > :not(:nth-last-child(-n + 10)) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 7rem;
 }
 
 .swipe-content.in {
@@ -1063,9 +1097,12 @@ h2 {
 
 .composer-bar textarea {
   flex: 1;
+  width: 100%;
+  height: auto;
+  field-sizing: content;
   min-width: 0;
-  min-height: 36px;
-  max-height: 140px;
+  min-block-size: 36px;
+  max-block-size: 140px;
   resize: none;
   overflow-y: auto;
   background: transparent;
@@ -1470,6 +1507,17 @@ h2 {
   transform: translateX(18px);
 }
 
+@media (forced-colors: active) {
+  .toggle input[type='checkbox'] {
+    border: 2px solid ButtonText;
+  }
+
+  .toggle input[type='checkbox']::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}
+
 /* 6-Digit OTP / PIN Inputs */
 .digit-code-group {
   display: flex;
@@ -1477,6 +1525,33 @@ h2 {
   justify-content: center;
   gap: 8px;
   margin: 4px 0;
+}
+
+.digit-single-input {
+  width: min(100%, 260px);
+  min-height: 52px;
+  padding: 8px 14px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+  color: var(--text);
+  background: rgba(7, 10, 18, 0.9);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  transition: border-color 0.14s, box-shadow 0.14s, background 0.14s;
+}
+
+.digit-single-input::placeholder {
+  color: rgba(148, 163, 184, 0.32);
+}
+
+.digit-single-input:focus {
+  outline: none;
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .digit-sep {
@@ -1749,32 +1824,50 @@ h2 {
   color: var(--muted);
 }
 
-/* Modals */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgba(3, 6, 14, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
-}
-
-.share-modal,
-.confirm-modal {
-  width: min(100%, 420px);
+/* Modals (native <dialog>) */
+dialog.modal-dialog {
+  width: min(calc(100% - 28px), 420px);
+  max-width: 420px;
+  margin: auto;
+  color: var(--text);
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   border-radius: 20px;
   padding: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+dialog.modal-dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   animation: modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+dialog.modal-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.modal-dialog::backdrop {
+  background: rgba(3, 6, 14, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.modal-dialog h1 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  white-space: normal;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 @keyframes modalIn {

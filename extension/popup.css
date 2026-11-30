@@ -16,6 +16,27 @@
   --green: #10b981;
   --amber: #f59e0b;
   --cyan: #22d3ee;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.56);
+  --scrollbar-track: transparent;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: #ffffff;
+    --scrollbar-track: #000000;
+  }
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 *,
@@ -40,21 +61,27 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-*::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
 
-*::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.24);
-  border-radius: 999px;
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
 }
 
 .shell {
@@ -62,6 +89,14 @@ body {
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow: hidden;
+}
+
+.main-content {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -167,9 +202,11 @@ h1 {
 }
 
 .toast {
-  position: absolute;
+  position: fixed;
+  inset: auto;
   top: 58px;
   left: 50%;
+  margin: 0;
   transform: translateX(-50%);
   z-index: 30;
   background: rgba(15, 23, 42, 0.94);
@@ -283,6 +320,17 @@ input[type='text']:focus {
 
 .toggle input[type='checkbox']:checked::after {
   transform: translateX(16px);
+}
+
+@media (forced-colors: active) {
+  .toggle input[type='checkbox'] {
+    border: 2px solid ButtonText;
+  }
+
+  .toggle input[type='checkbox']::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
 }
 
 .btn {
@@ -717,6 +765,9 @@ input[type='text']:focus {
 
 .input-box textarea {
   flex: 1;
+  width: 100%;
+  height: auto;
+  field-sizing: content;
   min-width: 0;
   background: transparent;
   border: none;
@@ -726,8 +777,8 @@ input[type='text']:focus {
   line-height: 1.4;
   padding: 5px 4px;
   resize: none;
-  max-height: 96px;
-  min-height: 30px;
+  max-block-size: 96px;
+  min-block-size: 30px;
   outline: none;
 }
 
