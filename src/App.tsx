@@ -3536,6 +3536,7 @@ export default function App() {
                     class="setup-input"
                     type="text"
                     maxlength={24}
+                    aria-label="Device name"
                     placeholder={defaultDeviceName(localOs)}
                     value={deviceName()}
                     onInput={(e) => setDeviceName(e.currentTarget.value)}
@@ -3585,6 +3586,7 @@ export default function App() {
                         >
                           <input
                             type="text"
+                            aria-label="Single-use invite link"
                             placeholder="Paste single-use invite link..."
                             value={importInput()}
                             onInput={(e) => setImportInput(e.currentTarget.value)}
@@ -3691,6 +3693,7 @@ export default function App() {
                     class="setup-input"
                     type="text"
                     inputmode="numeric"
+                    aria-label="Server access code"
                     placeholder="Server access code"
                     value={accessKeyInput()}
                     onInput={(e) => setAccessKeyInput(e.currentTarget.value)}
@@ -3801,6 +3804,7 @@ export default function App() {
                                   <input
                                     type="text"
                                     maxlength={24}
+                                    aria-label={`Rename ${dev.name}`}
                                     value={editDeviceDraft()}
                                     onInput={(e) => setEditDeviceDraft(e.currentTarget.value)}
                                     autofocus

@@ -333,6 +333,7 @@ function renderDeviceList() {
       const input = document.createElement('input');
       input.type = 'text';
       input.maxLength = 24;
+      input.setAttribute('aria-label', `Rename ${dev.name}`);
       input.value = dev.name;
       const saveBtn = document.createElement('button');
       saveBtn.className = 'btn primary small';
