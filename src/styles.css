@@ -2250,3 +2250,12 @@ select:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+@media (forced-colors: active) {
+  .search-input-wrap:focus-within,
+  .composer-bar:focus-within,
+  .digit-single-input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

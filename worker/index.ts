@@ -27,14 +27,19 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join('; '),
 };
 
-function withSecurityHeaders(res: Response, noStore = false): Response {
+function withSecurityHeaders(
+  res: Response,
+  cacheMode: 'default' | 'no-store' | 'no-cache' = 'default',
+): Response {
   if (res.status === 101) return res;
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(k)) headers.set(k, v);
   }
-  if (noStore) {
+  if (cacheMode === 'no-store') {
     headers.set('cache-control', 'no-store');
+  } else if (cacheMode === 'no-cache') {
+    headers.set('cache-control', 'no-cache');
   }
   return new Response(res.body, {
     status: res.status,
@@ -53,7 +58,7 @@ export default {
           version: pkg.version,
           accessKeyRequired: Boolean(env.ACCESS_KEY && env.ACCESS_KEY.trim().length > 0),
         }),
-        true,
+        'no-store',
       );
     }
 
@@ -71,7 +76,7 @@ export default {
         body: request.body,
       });
       const res = await pairStub.fetch(fwdReq);
-      return withSecurityHeaders(res, true);
+      return withSecurityHeaders(res, 'no-store');
     }
 
     const roomMatch = url.pathname.match(
@@ -82,19 +87,19 @@ export default {
       if (!ROOM_ID_RE.test(roomId) || roomId === VAPID_DO_NAME || roomId === PAIR_DO_NAME) {
         return withSecurityHeaders(
           Response.json({ error: 'Invalid roomId' }, { status: 400 }),
-          true,
+          'no-store',
         );
       }
       const id = env.ROOMS.idFromName(roomId);
       const stub = env.ROOMS.get(id);
       const res = await stub.fetch(request);
-      return withSecurityHeaders(res, true);
+      return withSecurityHeaders(res, 'no-store');
     }
 
     if (url.pathname.startsWith('/api/')) {
       return withSecurityHeaders(
         Response.json({ error: 'Not Found' }, { status: 404 }),
-        true,
+        'no-store',
       );
     }
 
@@ -106,6 +111,6 @@ export default {
       url.pathname === '/sw.js' ||
       url.pathname === '/manifest.webmanifest' ||
       contentType.includes('text/html');
-    return withSecurityHeaders(assetRes, isVolatileAsset);
+    return withSecurityHeaders(assetRes, isVolatileAsset ? 'no-cache' : 'default');
   },
 } satisfies ExportedHandler<Env>;

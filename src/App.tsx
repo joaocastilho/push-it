@@ -4262,6 +4262,7 @@ export default function App() {
                   <input
                     ref={searchInputEl}
                     type="search"
+                    aria-label="Search messages, links, files, or device"
                     placeholder="Search messages, links, files, or device..."
                     value={searchQuery()}
                     onInput={(e) => setSearchQuery(e.currentTarget.value)}
@@ -4429,7 +4430,7 @@ export default function App() {
                                     <span>{formatRemainingTime(msg.expiresAt)}</span>
                                   </span>
                                 </Show>
-                                <time>
+                                <time datetime={new Date(msg.ts).toISOString()}>
                                   {new Date(msg.ts).toLocaleTimeString([], {
                                     hour: '2-digit',
                                     minute: '2-digit',
@@ -4684,6 +4685,7 @@ export default function App() {
                 <textarea
                   ref={composerEl}
                   rows={1}
+                  aria-label="Push a link or note"
                   placeholder="Push a link or note..."
                   value={draft()}
                   onInput={(e) => {
