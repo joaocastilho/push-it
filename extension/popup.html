@@ -41,11 +41,11 @@
 
         <div id="serverUrlCard" class="card hidden">
           <label class="label" for="serverUrlInput">Push It website URL (one-time setup)</label>
-          <input id="serverUrlInput" type="text" placeholder="https://push-it.your-name.workers.dev" />
+          <input id="serverUrlInput" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://push-it.your-name.workers.dev" />
         </div>
 
         <div class="card">
-          <strong>Join an Existing Room</strong>
+          <h2 class="card-heading">Join an Existing Room</h2>
           <div id="pairByCode" class="pair-sub">
             <label class="label" for="pairCodeInput">Enter the 6-digit pairing code from your other device</label>
             <input
@@ -54,6 +54,9 @@
               type="text"
               inputmode="numeric"
               autocomplete="one-time-code"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
               pattern="[0-9\s]{6,7}"
               maxlength="7"
               placeholder="482 917"
@@ -62,7 +65,7 @@
 
           <div id="pairByLink" class="pair-sub hidden">
             <label class="label" for="pairInput">Paste single-use invite link</label>
-            <input id="pairInput" type="text" placeholder="https://.../#key=...&invite=..." />
+            <input id="pairInput" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://.../#key=...&invite=..." />
           </div>
 
           <div id="roomPinBox" class="pair-sub hidden">
@@ -72,6 +75,9 @@
               class="code-input"
               type="text"
               inputmode="numeric"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
               maxlength="7"
               placeholder="Enter 6-digit PIN"
             />
@@ -82,7 +88,7 @@
         </div>
 
         <div class="card">
-          <strong>Create a New Room</strong>
+          <h2 class="card-heading">Create a New Room</h2>
           <span class="label">Start a fresh private room and invite your phone or other computers with a 6-digit code.</span>
 
           <label class="toggle" for="createPinToggle">
@@ -96,6 +102,9 @@
             type="text"
             inputmode="numeric"
             autocomplete="one-time-code"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
             maxlength="7"
             placeholder="6-digit PIN"
           />
@@ -105,6 +114,9 @@
             class="code-input hidden"
             type="text"
             inputmode="numeric"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
             placeholder="Server access code"
           />
 
@@ -126,7 +138,7 @@
 
         <div class="card">
           <div class="toggle">
-            <strong id="devicesHeading">Devices</strong>
+            <h2 id="devicesHeading" class="card-heading">Devices</h2>
             <div class="item-actions">
               <button id="inviteBtn" class="btn primary small">+ Add Device</button>
             </div>
@@ -183,11 +195,11 @@
           <span>Only this device is in this room</span>
           <button id="soloAddDeviceBtn" class="btn primary small" type="button">+ Add Device</button>
         </div>
-        <div id="searchBar" class="search-bar hidden">
+        <search id="searchBar" class="search-bar hidden">
           <label class="visually-hidden" for="searchInput">Search messages</label>
-          <input id="searchInput" type="search" placeholder="Search messages, links, or device..." />
+          <input id="searchInput" type="search" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Search messages, links, or device..." />
           <span id="searchCount" class="search-count hidden"></span>
-        </div>
+        </search>
         <div id="historyList" class="history"></div>
 
         <div id="targetBar" class="target-bar hidden"></div>

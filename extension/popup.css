@@ -787,8 +787,8 @@ input[type='text']:focus {
 }
 
 .send-btn {
-  height: 30px;
-  padding: 0 13px;
+  min-block-size: 30px;
+  padding: 5px 13px;
   border: none;
   border-radius: 9px;
   background: linear-gradient(135deg, #6366f1, #4f46e5);
@@ -1142,14 +1142,16 @@ select:focus-visible {
   }
 }
 
+.card-heading {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
 }
 

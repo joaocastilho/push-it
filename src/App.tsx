@@ -3591,6 +3591,9 @@ export default function App() {
                           <input
                             type="text"
                             aria-label="Single-use invite link"
+                            autocorrect="off"
+                            autocapitalize="none"
+                            spellcheck={false}
                             placeholder="Paste single-use invite link..."
                             value={importInput()}
                             onInput={(e) => setImportInput(e.currentTarget.value)}
@@ -3698,6 +3701,9 @@ export default function App() {
                     type="text"
                     inputmode="numeric"
                     aria-label="Server access code"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck={false}
                     placeholder="Server access code"
                     value={accessKeyInput()}
                     onInput={(e) => setAccessKeyInput(e.currentTarget.value)}
@@ -4261,7 +4267,7 @@ export default function App() {
             </Show>
 
             <Show when={searchOpen()}>
-              <div class="search-bar">
+              <search class="search-bar">
                 <div class="search-input-wrap">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8" />
@@ -4271,6 +4277,9 @@ export default function App() {
                     ref={searchInputEl}
                     type="search"
                     aria-label="Search messages, links, files, or device"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck={false}
                     placeholder="Search messages, links, files, or device..."
                     value={searchQuery()}
                     onInput={(e) => setSearchQuery(e.currentTarget.value)}
@@ -4299,6 +4308,7 @@ export default function App() {
                   </Show>
                 </div>
                 <button
+                  type="button"
                   class="btn secondary small"
                   onClick={() => {
                     setSearchQuery('');
@@ -4307,7 +4317,7 @@ export default function App() {
                 >
                   Close
                 </button>
-              </div>
+              </search>
             </Show>
 
             <main

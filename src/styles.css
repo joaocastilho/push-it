@@ -192,6 +192,7 @@ h2 {
   font-size: 0.96rem;
   font-weight: 700;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 .demo-pill {
@@ -347,7 +348,12 @@ h2 {
   font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(34, 211, 238, 0.12);
-  animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 @keyframes toastIn {
@@ -1151,8 +1157,8 @@ h2 {
 }
 
 .send-btn {
-  height: 36px;
-  padding: 0 15px;
+  min-block-size: 36px;
+  padding: 6px 15px;
   border-radius: 11px;
   border: none;
   background: linear-gradient(135deg, #6366f1, #4f46e5);
@@ -1844,7 +1850,12 @@ dialog.modal-dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  animation: modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal-dialog[open] {
+    animation: modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 dialog.modal-dialog:modal {
@@ -2067,8 +2078,13 @@ dialog.modal-dialog h1 {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-  animation: toastIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   transition: background 0.15s, border-color 0.15s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jump-latest-btn {
+    animation: toastIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 .jump-latest-btn:hover {
@@ -2099,15 +2115,20 @@ dialog.modal-dialog h1 {
   }
 }
 
-.swipe-row {
-  animation: bubbleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 .device-row-new {
   border-color: rgba(16, 185, 129, 0.65);
   background: rgba(6, 78, 59, 0.24);
   box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25), 0 8px 24px rgba(16, 185, 129, 0.15);
-  animation: bubbleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-row {
+    animation: bubbleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .device-row-new {
+    animation: bubbleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 .new-tag {
@@ -2207,8 +2228,10 @@ dialog.modal-dialog h1 {
   }
 }
 
-.ptr-icon.spinning {
-  animation: ptrSpin 0.75s linear infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .ptr-icon.spinning {
+    animation: ptrSpin 0.75s linear infinite;
+  }
 }
 
 /* Multi-select share modal checkmark */
@@ -2244,13 +2267,8 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
 }
 

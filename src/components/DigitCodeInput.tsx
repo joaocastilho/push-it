@@ -26,6 +26,9 @@ export function DigitCodeInput(props: DigitCodeInputProps) {
         type="text"
         inputmode="numeric"
         autocomplete="one-time-code"
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck={false}
         pattern="[0-9]{6}"
         maxlength={6}
         placeholder="000000"

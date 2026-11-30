@@ -774,10 +774,14 @@ function renderHistory(items) {
       copyBtn.appendChild(renderLucide(Copy, 14));
       copyBtn.onclick = async (e) => {
         e.stopPropagation();
-        await navigator.clipboard.writeText(item.content);
-        copyBtn.replaceChildren(renderLucide(Check, 14));
-        setTimeout(() => copyBtn.replaceChildren(renderLucide(Copy, 14)), 1400);
-        showToast('Copied to clipboard');
+        try {
+          await navigator.clipboard.writeText(item.content);
+          copyBtn.replaceChildren(renderLucide(Check, 14));
+          setTimeout(() => copyBtn.replaceChildren(renderLucide(Copy, 14)), 1400);
+          showToast('Copied to clipboard');
+        } catch {
+          showToast('Copy failed');
+        }
       };
       leftGroup.appendChild(copyBtn);
     }
@@ -953,14 +957,22 @@ soloAddDeviceBtn.addEventListener('click', () => {
 
 copyCodeBtn.addEventListener('click', async () => {
   if (!activeInviteCode) return;
-  await navigator.clipboard.writeText(activeInviteCode);
-  showToast('6-digit code copied');
+  try {
+    await navigator.clipboard.writeText(activeInviteCode);
+    showToast('6-digit code copied');
+  } catch {
+    showToast('Copy failed');
+  }
 });
 
 copyInviteBtn.addEventListener('click', async () => {
   if (!inviteOutput.value) return;
-  await navigator.clipboard.writeText(inviteOutput.value);
-  showToast('Invite link copied');
+  try {
+    await navigator.clipboard.writeText(inviteOutput.value);
+    showToast('Invite link copied');
+  } catch {
+    showToast('Copy failed');
+  }
 });
 
 cancelInviteBtn.addEventListener('click', async () => {
