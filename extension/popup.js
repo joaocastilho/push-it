@@ -252,7 +252,9 @@ function renderTargetBar() {
   targetBar.appendChild(lbl);
 
   const allBtn = document.createElement('button');
+  allBtn.type = 'button';
   allBtn.className = `target-pill ${selectedTargetIds.length === 0 ? 'active' : ''}`;
+  allBtn.setAttribute('aria-pressed', selectedTargetIds.length === 0 ? 'true' : 'false');
   allBtn.textContent = 'All';
   allBtn.onclick = () => {
     selectedTargetIds = [];
@@ -262,7 +264,10 @@ function renderTargetBar() {
 
   for (const dev of others) {
     const btn = document.createElement('button');
-    btn.className = `target-pill ${selectedTargetIds.includes(dev.deviceId) ? 'active' : ''}`;
+    btn.type = 'button';
+    const isActive = selectedTargetIds.includes(dev.deviceId);
+    btn.className = `target-pill ${isActive ? 'active' : ''}`;
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     btn.appendChild(createOsSvg(dev.os, 11));
     const s = document.createElement('span');
     s.textContent = dev.name;

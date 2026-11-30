@@ -3149,9 +3149,11 @@ export default function App() {
               }
             >
               <button
+                type="button"
                 class={`icon-toggle-btn ${searchOpen() ? 'active' : ''}`}
                 title="Search messages"
                 aria-label="Search messages"
+                aria-expanded={searchOpen() ? 'true' : 'false'}
                 onClick={() => {
                   const next = !searchOpen();
                   setSearchOpen(next);
@@ -3434,6 +3436,7 @@ export default function App() {
                 <button
                   type="button"
                   class={`share-dest-btn all ${allSelected() ? 'selected' : ''}`}
+                  aria-pressed={allSelected() ? 'true' : 'false'}
                   disabled={sending()}
                   onClick={() => setShareSelectedIds([])}
                 >
@@ -3454,6 +3457,7 @@ export default function App() {
                       <button
                         type="button"
                         class={`share-dest-btn ${isSelected() ? 'selected' : ''}`}
+                        aria-pressed={isSelected() ? 'true' : 'false'}
                         disabled={sending()}
                         onClick={() => toggleShareTarget(dev.deviceId)}
                       >
@@ -4624,7 +4628,9 @@ export default function App() {
               <div class="target-bar">
                 <span class="target-label">To:</span>
                 <button
+                  type="button"
                   class={`target-pill ${selectedTargets().length === 0 ? 'active' : ''}`}
+                  aria-pressed={selectedTargets().length === 0 ? 'true' : 'false'}
                   onClick={() => setSelectedTargets([])}
                 >
                   All
@@ -4632,7 +4638,9 @@ export default function App() {
                 <For each={otherDevices()}>
                   {(dev) => (
                     <button
+                      type="button"
                       class={`target-pill ${selectedTargets().includes(dev.deviceId) ? 'active' : ''}`}
+                      aria-pressed={selectedTargets().includes(dev.deviceId) ? 'true' : 'false'}
                       onClick={() => toggleTarget(dev.deviceId)}
                     >
                       <span class={`target-dot ${dev.online ? 'online' : ''}`} />

@@ -285,7 +285,10 @@ h2 {
     display: none;
   }
 
-  .composer-bar textarea {
+  .composer-bar textarea,
+  .setup-input,
+  .import-row input,
+  .search-input-wrap input {
     font-size: 1rem;
   }
 
@@ -2254,7 +2257,9 @@ select:focus-visible {
 @media (forced-colors: active) {
   .search-input-wrap:focus-within,
   .composer-bar:focus-within,
-  .digit-single-input:focus-visible {
+  .digit-single-input:focus-visible,
+  .setup-input:focus-visible,
+  .import-row input:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
