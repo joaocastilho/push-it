@@ -317,12 +317,10 @@ function renderOsIcon(os, size = 18) {
 }
 
 async function fetchRoomDevices(roomId, keyB64, deviceId, deviceToken) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
   try {
     const res = await fetch(`/api/room/${encodeURIComponent(roomId)}/devices`, {
       headers: { authorization: makeAuthHeader(deviceId, deviceToken) },
-      signal: controller.signal,
+      signal: AbortSignal.timeout(2500),
     });
     if (res.status === 401) {
       await kvDelete('deviceToken');
@@ -356,8 +354,6 @@ async function fetchRoomDevices(roomId, keyB64, deviceId, deviceToken) {
   } catch {
     const cached = (await kvGet('cachedDevices')) || [];
     return { revoked: false, devices: Array.isArray(cached) ? cached : [] };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -730,7 +726,7 @@ function renderToastHtml({ ok, title, subtitle, preview, revoked }) {
 }
 
 function renderPickerHtml({ content, title, pendingFileId, fileLabel, otherDevices }) {
-  const sorted = [...otherDevices].sort((a, b) => {
+  const sorted = otherDevices.toSorted((a, b) => {
     if (a.online !== b.online) return a.online ? -1 : 1;
     return (b.lastSeenAt || b.updatedAt || 0) - (a.lastSeenAt || a.updatedAt || 0);
   });

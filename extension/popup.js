@@ -207,11 +207,9 @@ function renderLucide(iconNode, size = 14) {
 }
 
 function renderDevicePill() {
-  devicePill.innerHTML = '';
-  devicePill.appendChild(createOsSvg(currentDeviceOs, 13));
   const span = document.createElement('span');
   span.textContent = currentDeviceName;
-  devicePill.appendChild(span);
+  devicePill.replaceChildren(createOsSvg(currentDeviceOs, 13), span);
 }
 
 function renderTargetBar() {
@@ -223,7 +221,7 @@ function renderTargetBar() {
   }
 
   targetBar.classList.remove('hidden');
-  targetBar.innerHTML = '';
+  targetBar.replaceChildren();
 
   const lbl = document.createElement('span');
   lbl.className = 'target-label';
@@ -268,7 +266,7 @@ function getDeviceColor(senderId, fallback) {
 
 function renderDeviceList() {
   devicesHeading.textContent = `Devices (${pairedDevices.length})`;
-  deviceList.innerHTML = '';
+  deviceList.replaceChildren();
 
   for (const dev of pairedDevices) {
     const isSelf = dev.deviceId === myDeviceId;
@@ -309,7 +307,6 @@ function renderDeviceList() {
     renameBtn.className = 'chip';
     renameBtn.textContent = 'Rename';
     renameBtn.onclick = () => {
-      mainRow.innerHTML = '';
       const input = document.createElement('input');
       input.type = 'text';
       input.maxLength = 24;
@@ -338,10 +335,13 @@ function renderDeviceList() {
       };
       saveBtn.onclick = commit;
       input.onkeydown = (e) => {
-        if (e.key === 'Enter') commit();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (e.isComposing || e.keyCode === 229) return;
+          commit();
+        }
       };
-      mainRow.appendChild(input);
-      mainRow.appendChild(saveBtn);
+      mainRow.replaceChildren(input, saveBtn);
       input.focus();
       input.select();
     };
@@ -565,7 +565,7 @@ async function refresh() {
 }
 
 function renderHistory(items) {
-  historyList.innerHTML = '';
+  historyList.replaceChildren();
   const q = searchQuery.trim().toLowerCase();
   const filtered = q
     ? items.filter((m) => {
@@ -763,7 +763,6 @@ function renderHistory(items) {
     delBtn.appendChild(renderLucide(Trash2, 14));
     delBtn.onclick = (e) => {
       e.stopPropagation();
-      rightGroup.innerHTML = '';
       const confirmBtn = document.createElement('button');
       confirmBtn.className = 'icon-chip danger';
       confirmBtn.textContent = 'Delete?';
@@ -781,8 +780,7 @@ function renderHistory(items) {
         ev.stopPropagation();
         renderHistory(allHistory);
       };
-      rightGroup.appendChild(confirmBtn);
-      rightGroup.appendChild(cancelBtn);
+      rightGroup.replaceChildren(confirmBtn, cancelBtn);
     };
     rightGroup.appendChild(delBtn);
 
@@ -1150,6 +1148,7 @@ sendDraftBtn.addEventListener('click', submitDraft);
 draftEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
+    if (e.isComposing || e.keyCode === 229) return;
     submitDraft();
   }
 });

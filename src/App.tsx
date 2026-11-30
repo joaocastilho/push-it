@@ -4561,6 +4561,7 @@ export default function App() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
+                      if (e.isComposing || e.keyCode === 229) return;
                       sendText(draft());
                     }
                   }}
