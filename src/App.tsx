@@ -107,6 +107,14 @@ interface PendingSharePayload {
   title?: string;
 }
 
+interface PendingAutoOpenLink {
+  id: string;
+  url: string;
+  senderName?: string;
+  ts: number;
+  expiresAt?: number;
+}
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -114,6 +122,9 @@ interface BeforeInstallPromptEvent extends Event {
 
 const MAX_FILE_BYTES = 7.5 * 1024 * 1024;
 const LONG_TEXT_THRESHOLD = 1800;
+const PENDING_AUTO_OPEN_KEY = 'pendingAutoOpenLinks';
+const PENDING_AUTO_OPEN_MAX = 5;
+const PENDING_AUTO_OPEN_TTL_MS = 24 * 60 * 60 * 1000;
 const BURN_OPTIONS = [
   { ms: 0, label: 'Keep' },
   { ms: 30 * 1000, label: '30 sec' },
@@ -280,6 +291,109 @@ export default function App() {
   let focusedMsgTimer: number | undefined;
   let lastForegroundSyncAt = 0;
   let syncChannel: BroadcastChannel | null = null;
+  let drainingPendingLinks = false;
+  const handledIncomingIds = new Set<string>();
+
+  function rememberHandledIncoming(id: string) {
+    if (handledIncomingIds.size >= 200) {
+      const oldest = handledIncomingIds.values().next().value;
+      if (oldest !== undefined) handledIncomingIds.delete(oldest);
+    }
+    handledIncomingIds.add(id);
+  }
+
+  function openExternalUrl(url: string): boolean {
+    if (!isSafeHttpUrl(url)) return false;
+    // Omit 'noopener'/'noreferrer' from windowFeatures because by HTML spec
+    // window.open(..., 'noopener') always returns null even when the tab opens,
+    // breaking pop-up blocker detection. Referrer is stripped by the global
+    // Referrer-Policy: no-referrer header, and win.opener is severed synchronously.
+    const win = window.open(url, '_blank');
+    if (!win) return false;
+    try {
+      win.opener = null;
+    } catch {
+      // ignore cross-origin opener restrictions
+    }
+    return true;
+  }
+
+  async function enqueuePendingAutoOpen(item: StoredMessage): Promise<void> {
+    if (item.type !== 'link' || !isSafeHttpUrl(item.content)) return;
+    const now = Date.now();
+    const existing = await kvGet<PendingAutoOpenLink[]>(PENDING_AUTO_OPEN_KEY).catch(() => []);
+    const list = Array.isArray(existing) ? existing : [];
+    const filtered = list.filter(
+      (entry) =>
+        entry &&
+        typeof entry.id === 'string' &&
+        entry.id !== item.id &&
+        typeof entry.url === 'string' &&
+        isSafeHttpUrl(entry.url) &&
+        (!entry.expiresAt || entry.expiresAt > now) &&
+        now - (entry.ts || 0) <= PENDING_AUTO_OPEN_TTL_MS,
+    );
+    filtered.push({
+      id: item.id,
+      url: item.content,
+      senderName: item.senderName,
+      ts: item.ts || now,
+      expiresAt: item.expiresAt,
+    });
+    await kvSet(PENDING_AUTO_OPEN_KEY, filtered.slice(-PENDING_AUTO_OPEN_MAX)).catch(() => {});
+  }
+
+  async function removePendingAutoOpen(id: string): Promise<void> {
+    if (!id) return;
+    const existing = await kvGet<PendingAutoOpenLink[]>(PENDING_AUTO_OPEN_KEY).catch(() => []);
+    if (!Array.isArray(existing) || existing.length === 0) return;
+    const next = existing.filter((entry) => entry && entry.id !== id);
+    if (next.length === 0) {
+      await kvDelete(PENDING_AUTO_OPEN_KEY).catch(() => {});
+    } else {
+      await kvSet(PENDING_AUTO_OPEN_KEY, next).catch(() => {});
+    }
+  }
+
+  async function drainPendingAutoOpenLinks(): Promise<void> {
+    if (drainingPendingLinks || !isPaired() || document.visibilityState !== 'visible') return;
+    drainingPendingLinks = true;
+    try {
+      const existing = await kvGet<PendingAutoOpenLink[]>(PENDING_AUTO_OPEN_KEY).catch(() => []);
+      if (!Array.isArray(existing) || existing.length === 0) return;
+      await kvDelete(PENDING_AUTO_OPEN_KEY).catch(() => {});
+      if (!autoOpen()) return;
+
+      const now = Date.now();
+      const fresh = existing.filter(
+        (entry) =>
+          entry &&
+          typeof entry.id === 'string' &&
+          !handledIncomingIds.has(entry.id) &&
+          typeof entry.url === 'string' &&
+          isSafeHttpUrl(entry.url) &&
+          (!entry.expiresAt || entry.expiresAt > now) &&
+          now - (entry.ts || 0) <= PENDING_AUTO_OPEN_TTL_MS,
+      );
+
+      for (const entry of fresh) {
+        rememberHandledIncoming(entry.id);
+        const from = entry.senderName || 'Other device';
+        if (openExternalUrl(entry.url)) {
+          setBlockedAutoOpenUrl('');
+          setPopupWarning('');
+          notify(`Opened link from ${from}`);
+        } else {
+          setBlockedAutoOpenUrl(entry.url);
+          setPopupWarning(
+            `Link from ${from} is ready — tap Open (or allow pop-ups in browser site settings for automatic opening).`,
+          );
+        }
+      }
+    } finally {
+      drainingPendingLinks = false;
+    }
+  }
 
   const supportsFieldSizing =
     typeof CSS !== 'undefined' &&
@@ -599,6 +713,8 @@ export default function App() {
     setInviteToken('');
     setInviteExpiresAt(0);
     setWsStatus('disconnected');
+    setBlockedAutoOpenUrl('');
+    setPopupWarning('');
     setSetupNotice(reason);
     await Promise.all([
       kvDelete('deviceToken'),
@@ -606,6 +722,7 @@ export default function App() {
       kvDelete('cachedDevices'),
       kvDelete('lastSeenTs'),
       kvDelete('historyBackfilledRoom'),
+      kvDelete(PENDING_AUTO_OPEN_KEY),
       clearMessages().catch(() => {}),
     ]);
   }
@@ -1512,6 +1629,9 @@ export default function App() {
         if (data?.type === 'PUSH_RECEIVED' && data.item) {
           addOrUpdateMessage(data.item);
           ensureBlobHydrated(data.item);
+          if (data.item.direction === 'in') {
+            handleIncomingAction(data.item);
+          }
         } else if (data?.type === 'FOCUS_MESSAGE' && data.id) {
           focusMessageById(data.id);
         }
@@ -1519,6 +1639,9 @@ export default function App() {
 
       const runForegroundSync = (force = false) => {
         if (!isPaired()) return;
+        if (document.visibilityState === 'visible') {
+          drainPendingAutoOpenLinks();
+        }
         const now = Date.now();
         if (!force && now - lastForegroundSyncAt < 1500) return;
         lastForegroundSyncAt = now;
@@ -1720,6 +1843,7 @@ export default function App() {
           setDeviceToken(storedToken);
           setBooting(false);
           scrollToBottom();
+          await drainPendingAutoOpenLinks();
 
           const currentDevices = await refreshDevices(rid, storedKey, devId, storedToken);
           if (!deviceToken()) return; // revoked during refreshDevices
@@ -2002,7 +2126,10 @@ export default function App() {
                   ? (parsed as { clearedAt: number }).clearedAt
                   : Date.now();
               await clearMessages().catch(() => {});
+              await kvDelete(PENDING_AUTO_OPEN_KEY).catch(() => {});
               await kvSet('roomClearedAt', clearedAt).catch(() => {});
+              setBlockedAutoOpenUrl('');
+              setPopupWarning('');
               setMessages([]);
               revokeAllBlobUrls();
               postTabSync({ type: 'msg_cleared' });
@@ -2163,25 +2290,35 @@ export default function App() {
   }
 
   function handleIncomingAction(item: StoredMessage) {
+    if (handledIncomingIds.has(item.id)) return;
     const from = item.senderName || 'Other device';
     if (item.type === 'link' && isSafeHttpUrl(item.content)) {
       if (autoOpen()) {
-        const win = window.open(item.content, '_blank', 'noopener,noreferrer');
-        if (!win) {
-          setBlockedAutoOpenUrl(item.content);
-          setPopupWarning(`Link from ${from} is ready — tap Open (or allow pop-ups for automatic opening).`);
-          notify(`Link from ${from}`);
-        } else {
+        if (document.visibilityState !== 'visible') {
+          enqueuePendingAutoOpen(item).catch(() => {});
+          return;
+        }
+        rememberHandledIncoming(item.id);
+        removePendingAutoOpen(item.id).catch(() => {});
+        if (openExternalUrl(item.content)) {
           setBlockedAutoOpenUrl('');
           setPopupWarning('');
           notify(`Opened link from ${from}`);
+        } else {
+          setBlockedAutoOpenUrl(item.content);
+          setPopupWarning(
+            `Link from ${from} is ready — tap Open (or allow pop-ups in browser site settings for automatic opening).`,
+          );
         }
       } else {
+        rememberHandledIncoming(item.id);
         notify(`Link from ${from}`);
       }
     } else if (item.type === 'file') {
+      rememberHandledIncoming(item.id);
       notify(`File from ${from}`);
     } else {
+      rememberHandledIncoming(item.id);
       notify(`Message from ${from}`);
     }
   }
@@ -2683,8 +2820,12 @@ export default function App() {
   async function handleToggleAutoOpen() {
     const next = !autoOpen();
     setAutoOpen(next);
+    setBlockedAutoOpenUrl('');
     setPopupWarning('');
     await kvSet('autoOpen', next);
+    if (!next) {
+      await kvDelete(PENDING_AUTO_OPEN_KEY).catch(() => {});
+    }
   }
 
   async function ensurePushSynced(
@@ -3300,21 +3441,34 @@ export default function App() {
       <Show when={popupWarning() && view() === 'chat' && isPaired()}>
         <div class="banner warning row between">
           <span>{popupWarning()}</span>
-          <Show when={blockedAutoOpenUrl()}>
-            <a
-              class="btn primary small"
-              href={blockedAutoOpenUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
+          <div class="banner-actions">
+            <Show when={blockedAutoOpenUrl()}>
+              <a
+                class="btn primary small"
+                href={blockedAutoOpenUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  setBlockedAutoOpenUrl('');
+                  setPopupWarning('');
+                }}
+              >
+                <LucideIcon icon={ExternalLink} size={13} />
+                <span>Open</span>
+              </a>
+            </Show>
+            <button
+              class="icon-btn"
+              title="Dismiss"
+              aria-label="Dismiss"
               onClick={() => {
                 setBlockedAutoOpenUrl('');
                 setPopupWarning('');
               }}
             >
-              <LucideIcon icon={ExternalLink} size={13} />
-              <span>Open</span>
-            </a>
-          </Show>
+              <LucideIcon icon={X} size={14} />
+            </button>
+          </div>
         </div>
       </Show>
 
@@ -4051,7 +4205,9 @@ export default function App() {
                     <div>
                       <strong>Auto-open links</strong>
                       <span class="muted">
-                        Open incoming links automatically while this tab is open
+                        {localOs === 'android' || localOs === 'ios'
+                          ? 'Open incoming links when Push It is open or reopened (allow pop-ups in browser settings; tapping a notification always opens directly)'
+                          : 'Open incoming links automatically while Push It is open'}
                       </span>
                     </div>
                     <input
@@ -4183,6 +4339,9 @@ export default function App() {
                             await kvSet('roomClearedAt', Date.now()).catch(() => {});
                           }
                           await clearMessages();
+                          await kvDelete(PENDING_AUTO_OPEN_KEY).catch(() => {});
+                          setBlockedAutoOpenUrl('');
+                          setPopupWarning('');
                           setMessages([]);
                           revokeAllBlobUrls();
                           postTabSync({ type: 'msg_cleared' });

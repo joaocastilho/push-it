@@ -4,6 +4,9 @@ const DB_NAME = 'push-it-db';
 const DB_VERSION = 2;
 const LONG_TEXT_THRESHOLD = 1800;
 const MAX_FILE_BYTES = 7.5 * 1024 * 1024;
+const PENDING_AUTO_OPEN_KEY = 'pendingAutoOpenLinks';
+const PENDING_AUTO_OPEN_MAX = 5;
+const PENDING_AUTO_OPEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -81,6 +84,42 @@ async function kvDelete(key) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+async function queuePendingAutoOpenLink(item) {
+  const now = Date.now();
+  const existing = await kvGet(PENDING_AUTO_OPEN_KEY).catch(() => []);
+  const list = Array.isArray(existing) ? existing : [];
+  const filtered = list.filter(
+    (entry) =>
+      entry &&
+      typeof entry.id === 'string' &&
+      entry.id !== item.id &&
+      typeof entry.url === 'string' &&
+      isSafeHttpUrl(entry.url) &&
+      (!entry.expiresAt || entry.expiresAt > now) &&
+      now - (entry.ts || 0) <= PENDING_AUTO_OPEN_TTL_MS,
+  );
+  filtered.push({
+    id: item.id,
+    url: item.content,
+    senderName: item.senderName,
+    ts: item.ts || now,
+    expiresAt: item.expiresAt,
+  });
+  await kvSet(PENDING_AUTO_OPEN_KEY, filtered.slice(-PENDING_AUTO_OPEN_MAX));
+}
+
+async function removePendingAutoOpenLink(id) {
+  if (!id) return;
+  const existing = await kvGet(PENDING_AUTO_OPEN_KEY).catch(() => []);
+  if (!Array.isArray(existing) || existing.length === 0) return;
+  const next = existing.filter((entry) => entry && entry.id !== id);
+  if (next.length === 0) {
+    await kvDelete(PENDING_AUTO_OPEN_KEY);
+  } else {
+    await kvSet(PENDING_AUTO_OPEN_KEY, next);
+  }
 }
 
 async function saveMessage(msg) {
@@ -1362,13 +1401,22 @@ async function handlePush(event) {
     includeUncontrolled: true,
   });
 
+  const hasFocusedClient = windowClients.some(
+    (c) => c.visibilityState === 'visible' && c.focused,
+  );
+  const isLink = item.type === 'link' && isSafeHttpUrl(item.content);
+
+  if (isLink && !hasFocusedClient) {
+    const savedAutoOpen = await kvGet('autoOpen').catch(() => undefined);
+    if (savedAutoOpen !== false) {
+      await queuePendingAutoOpenLink(item).catch(() => {});
+    }
+  }
+
   for (const client of windowClients) {
     client.postMessage({ type: 'PUSH_RECEIVED', item });
   }
 
-  const hasFocusedClient = windowClients.some(
-    (c) => c.visibilityState === 'visible' && c.focused,
-  );
   if (hasFocusedClient) return;
 
   const nextUnread = ((await kvGet('unreadCount')) || 0) + 1;
@@ -1377,7 +1425,6 @@ async function handlePush(event) {
     await self.navigator.setAppBadge(nextUnread).catch(() => {});
   }
 
-  const isLink = item.type === 'link' && isSafeHttpUrl(item.content);
   const isPhoto = item.type === 'file' && item.mimeType && item.mimeType.startsWith('image/');
   const fromPrefix = item.senderName ? `${item.senderName} · ` : '';
   const notifTitle = isLink
@@ -1389,7 +1436,9 @@ async function handlePush(event) {
   const notifBody =
     item.type === 'file'
       ? item.fileName || 'Open Push It to view'
-      : item.content.slice(0, 180);
+      : isLink
+        ? item.content
+        : item.content.slice(0, 180);
 
   await self.registration.showNotification(notifTitle, {
     body: notifBody,
@@ -1453,6 +1502,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       if (data.type === 'link' && data.url && isSafeHttpUrl(data.url)) {
+        await removePendingAutoOpenLink(data.id).catch(() => {});
         await self.clients.openWindow(data.url);
         return;
       }

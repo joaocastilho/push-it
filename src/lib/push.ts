@@ -174,7 +174,9 @@ export async function showLocalNotification(item: StoredMessage): Promise<void> 
     const notifBody =
       item.type === 'file'
         ? item.fileName || 'Open Push It to view'
-        : item.content.slice(0, 180);
+        : isLink
+          ? item.content
+          : item.content.slice(0, 180);
 
     await reg.showNotification(notifTitle, {
       body: notifBody,
